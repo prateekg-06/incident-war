@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "incident-war"
+version = "0.1.0"
+description = "Multi-Agent Production Incident War Room powered by Hindsight Memory, Groq, and Band AI"
+requires-python = ">=3.11"
+dependencies = [
+    "hindsight-client",
+    "groq",
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+    "pydantic-settings",
+    "python-dotenv",
+    "httpx",
+    "pytest",
+    "pytest-asyncio",
+    "band-sdk[langgraph]",
+    "langchain-groq",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "live: tests that call external Hindsight, Groq, or Band APIs",
+]
