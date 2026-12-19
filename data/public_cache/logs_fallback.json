@@ -1,0 +1,7 @@
+[
+  "Jun 14 15:16:01 combo sshd(pam_unix)[19939]: authentication failure; logname= uid=0 euid=0 tty=NODEVssh ruser= rhost=218.188.2.4",
+  "Jun 15 02:04:59 combo kernel: Out of memory: Kill process 14203 (node) score 842 or sacrifice child",
+  "Jun 15 04:12:11 combo systemd[1]: payments-api.service: Failed with result 'timeout'.",
+  "Jun 15 04:12:19 combo postgres[8812]: FATAL: sorry, too many clients already",
+  "Jun 15 04:13:02 combo kernel: TCP: eth0: Driver has suspect GRO implementation, connection refused on port 5432"
+]

@@ -1,0 +1,10 @@
+{
+  "incident_id": "INC-2409",
+  "service": "payments-api",
+  "version": "v4.18.0",
+  "commit_sha": "c4f09d2b711a",
+  "author": "arjun.payments",
+  "deployed_at": "2026-12-16T01:53:02Z",
+  "summary": "Add refund webhook signature verification and idempotency check",
+  "diff": "--- a/src/webhooks/refundWebhook.js\n+++ b/src/webhooks/refundWebhook.js\n@@ -74,6 +74,18 @@ async function processRefundWebhook(req, res) {\n+  const client = await pool.connect();\n+  const signature = req.headers['x-payflow-sig'];\n+  if (!verifyHmac(req.rawBody, signature)) {\n+    logger.warn('Invalid refund webhook signature');\n+    return res.status(401).json({ error: 'invalid_signature' });\n+  }\n+\n+  await client.query(\n+    'INSERT INTO refund_events(event_id, payload) VALUES ($1, $2) ON CONFLICT DO NOTHING',\n+    [req.body.id, req.body]\n+  );\n+  client.release();\n+  return res.status(200).json({ ok: true });\n }"
+}

@@ -1,0 +1,17 @@
+{
+  "incident_id": "INC-2409",
+  "service": "payments-api",
+  "triggered_at": "2026-12-16T02:07:14Z",
+  "severity": "SEV-1",
+  "oncall_engineer": "priya.sre",
+  "metrics": {
+    "p99_latency_ms": 6800,
+    "baseline_latency_ms": 180,
+    "error_rate_pct": 12.0,
+    "active_pods": 6,
+    "db_connections_in_use": 120,
+    "postgres_max_connections": 150
+  },
+  "error_log": "ALERT payments-api p99 latency 6.8s (> 5s) error rate 12%\nError: timeout exceeded when trying to connect\n    at Pool._acquireClient (node_modules/pg-pool/index.js:45:19)\n    at processRefundWebhook (src/webhooks/refundWebhook.js:88:22)\n    at Layer.handle [as handle_request] (node_modules/express/lib/router/layer.js:95:5)",
+  "note": "Notice stack trace mentions pg-pool/index.js:45 and refundWebhook.js:88 — it does NOT contain the strings 'fraudCheck' or 'too many clients'."
+}

@@ -1,0 +1,94 @@
+{
+  "incident_id": "INC-2291",
+  "channel": "#inc-2291-payments-latency",
+  "service": "payments-api",
+  "date": "2026-08-14",
+  "topology": {
+    "pods": 6,
+    "pool_max_per_pod": 20,
+    "total_app_connections": 120,
+    "postgres_max_connections": 150
+  },
+  "messages": [
+    {
+      "ts": "2026-08-14T21:05:12Z",
+      "user": "pagerduty-bot",
+      "text": "TRIGGERED: payments-api p99 latency > 5000ms (currently 7.2s). Checkout failure rate 9.4%."
+    },
+    {
+      "ts": "2026-08-14T21:07:03Z",
+      "user": "vikram.oncall",
+      "text": "Ack. Looking at Grafana now. CPU is only 28% on payments-api pods, DB CPU is normal, but checkout requests are piling up."
+    },
+    {
+      "ts": "2026-08-14T21:09:40Z",
+      "user": "vikram.oncall",
+      "text": "Seeing slow responses after v4.11.0 went out at 20:42 UTC. Fraud vendor API looks flaky too."
+    },
+    {
+      "ts": "2026-08-14T21:11:18Z",
+      "user": "neha.sre",
+      "text": "Runbook RB-04 says 'High API latency -> scale deployment replicas up'. Should we bump pods from 6 to 10?"
+    },
+    {
+      "ts": "2026-08-14T21:12:55Z",
+      "user": "vikram.oncall",
+      "text": "Running `kubectl scale deployment/payments-api --replicas=10` right now to absorb the queue."
+    },
+    {
+      "ts": "2026-08-14T21:14:21Z",
+      "user": "vikram.oncall",
+      "text": "WAIT. Everything just turned red! Error rate jumped from 9% to 100% — checkout is completely down."
+    },
+    {
+      "ts": "2026-08-14T21:15:08Z",
+      "user": "neha.sre",
+      "text": "Postgres logs are screaming: `FATAL: sorry, too many clients already`. 10 pods x 20 pool size = 200 connections, DB max_connections is 150!"
+    },
+    {
+      "ts": "2026-08-14T21:16:30Z",
+      "user": "vikram.oncall",
+      "text": "Scaling back down to 6 pods now. @rahul.staff can you jump in? Even at 6 pods connections are stuck in idle-in-transaction."
+    },
+    {
+      "ts": "2026-08-14T21:24:11Z",
+      "user": "rahul.staff",
+      "text": "On it. Pulling the v4.11.0 diff from GitHub — sorry, pasted my CLI debug env here earlier: GITHUB_TOKEN=ghp_1234567890abcdef1234567890abcdef1234 (will rotate right after incident)."
+    },
+    {
+      "ts": "2026-08-14T21:38:45Z",
+      "user": "rahul.staff",
+      "text": "Found it! In `src/services/fraudCheck.js`, `pool.connect()` acquires a PG client before calling the fraud vendor. When the vendor times out, the `catch` block retries and throws WITHOUT calling `client.release()`."
+    },
+    {
+      "ts": "2026-08-14T21:44:10Z",
+      "user": "neha.sre",
+      "text": "So every fraud vendor timeout permanently leaks 1 DB connection until all 20 connections per pod are dead?"
+    },
+    {
+      "ts": "2026-08-14T21:45:22Z",
+      "user": "rahul.staff",
+      "text": "Exactly. That's why scaling pods made it catastrophic: more pods didn't release leaked clients, it just blew past max_connections=150."
+    },
+    {
+      "ts": "2026-08-14T22:18:04Z",
+      "user": "rahul.staff",
+      "text": "Pushed hotfix v4.11.1 wrapping the query in `try { ... } finally { client.release(); }` and rolling pods cleanly."
+    },
+    {
+      "ts": "2026-08-14T22:58:30Z",
+      "user": "vikram.oncall",
+      "text": "Active DB connections dropped to 22/150, p99 latency back to 180ms, error rate 0%. Incident resolved after 2h 40m."
+    },
+    {
+      "ts": "2026-08-14T23:05:12Z",
+      "user": "neha.sre",
+      "text": "Started a post-mortem draft in Notion, will finish action items tomorrow (including fixing RB-04 so nobody scales pods on DB pool saturation)."
+    },
+    {
+      "ts": "2026-08-14T23:09:00Z",
+      "user": "rahul.staff",
+      "text": "Reminder: also audit other handlers in payments-api that call `pool.connect()` directly without `finally { client.release(); }`."
+    }
+  ]
+}

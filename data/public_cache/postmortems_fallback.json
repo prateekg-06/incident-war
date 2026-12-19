@@ -1,0 +1,23 @@
+[
+  {
+    "filename": "2020-04-coredns-loop.md",
+    "title": "Kubernetes CoreDNS Forwarding Loop & Pod Eviction Cascade",
+    "content": "# Incident Summary\nAfter an upstream node DNS config change, CoreDNS pods entered a forwarding loop causing cluster-wide DNS resolution timeouts across checkout and auth services.\n\n## Root Cause\n`/etc/resolv.conf` on worker nodes pointed to the cluster DNS VIP without `loop` plugin mitigation. Scaling CoreDNS replicas increased packet amplification instead of reducing latency.\n\n## Failed Mitigation\nScaling CoreDNS from 2 to 8 replicas worsened CPU saturation and dropped health checks.\n\n## Resolution\nEnabled CoreDNS `loop` detection and pointed node resolv.conf to upstream VPC DNS, then restarted affected deployments.",
+    "source_url": "https://github.com/dfds/postmortems",
+    "fetched_at": "2026-12-16T00:00:00+00:00"
+  },
+  {
+    "filename": "2021-09-ip-starvation.md",
+    "title": "Kubernetes VPC Subnet IP Starvation During Rolling Deploy",
+    "content": "# Incident Summary\nRolling deployments stalled in `ContainerCreating` with `FailedCreatePodSandBox` across production microservices.\n\n## Root Cause\nSubnets ran out of available IPv4 addresses during peak autoscaling (`maxSurge=50%`).\n\n## Resolution\nLowered `maxSurge` to `10%`, cleaned up terminating pods, and expanded secondary CIDR blocks for EKS node groups.",
+    "source_url": "https://github.com/dfds/postmortems",
+    "fetched_at": "2026-12-16T00:00:00+00:00"
+  },
+  {
+    "filename": "2022-03-pgbouncer-saturation.md",
+    "title": "PostgreSQL Connection Exhaustion After Unclosed Transaction Pool",
+    "content": "# Incident Summary\nAPI p99 latency jumped from 150ms to 8.4s following a microservice release.\n\n## Root Cause\nAn unhandled exception bypassed `client.release()` in the database wrapper, exhausting the connection pool.\n\n## Failed Mitigation\nAdding more application replicas doubled connection demand and triggered `too many clients already` errors in PostgreSQL.\n\n## Resolution\nRolled back the release and enforced `try/finally` connection release plus statement timeouts.",
+    "source_url": "https://github.com/dfds/postmortems",
+    "fetched_at": "2026-12-16T00:00:00+00:00"
+  }
+]

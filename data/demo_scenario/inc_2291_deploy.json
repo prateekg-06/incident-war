@@ -1,0 +1,10 @@
+{
+  "incident_id": "INC-2291",
+  "service": "payments-api",
+  "version": "v4.11.0",
+  "commit_sha": "8a91c3e4f201",
+  "author": "dev-checkout",
+  "deployed_at": "2026-08-14T20:42:00Z",
+  "summary": "Add retry wrapper around third-party fraud scoring API",
+  "diff": "--- a/src/services/fraudCheck.js\n+++ b/src/services/fraudCheck.js\n@@ -31,9 +31,15 @@ async function verifyOrderRisk(orderId) {\n   const client = await pool.connect();\n-  const row = await client.query('SELECT risk_tier FROM merchants WHERE id=$1', [orderId]);\n-  client.release();\n-  return row;\n+  try {\n+    const row = await client.query('SELECT risk_tier FROM merchants WHERE id=$1', [orderId]);\n+    const score = await fraudVendor.scoreWithRetry(orderId, row);\n+    client.release();\n+    return score;\n+  } catch (err) {\n+    logger.warn('fraudVendor timeout', err);\n+    throw err;\n+  }\n }"
+}
