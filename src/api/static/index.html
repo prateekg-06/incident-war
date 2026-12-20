@@ -2,10 +2,418 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Incident War Room — Hindsight + Band AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-  <h1>Incident War Room API</h1>
-  <p>Placeholder UI — full interactive dashboard will be added in Prompt 7.</p>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <!-- Top Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-sm tracking-tight">IW</div>
+        <div>
+          <h1 class="text-base font-semibold text-white">Multi-Agent Incident War Room</h1>
+          <p class="text-xs text-slate-400">Hindsight Memory (4-way recall, Observations, Mental Models, Memory Defense) + Band AI + Groq</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="badge-hindsight" class="px-2.5 py-1 rounded-full text-xs bg-slate-800 text-slate-300 border border-slate-700">Hindsight: checking...</span>
+        <span id="badge-groq" class="px-2.5 py-1 rounded-full text-xs bg-slate-800 text-slate-300 border border-slate-700">Groq: checking...</span>
+        <span id="badge-band" class="px-2.5 py-1 rounded-full text-xs bg-slate-800 text-slate-300 border border-slate-700">Band: checking...</span>
+        <button onclick="seedMemory('demo')" class="px-3 py-1.5 rounded-md text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">
+          Seed PayFlow Demo
+        </button>
+        <button onclick="seedMemory('public')" class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          Ingest Public Post-Mortems
+        </button>
+      </div>
+    </div>
+    <div id="status-banner" class="hidden max-w-7xl mx-auto px-4 pb-2">
+      <div id="status-banner-inner" class="text-xs rounded-md px-3 py-2 border"></div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 py-5 grid grid-cols-1 xl:grid-cols-12 gap-5">
+    <!-- Left / Center: War Room Tabs -->
+    <section class="xl:col-span-8 space-y-4">
+      <!-- Navigation Tabs -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+        <button id="tab-btn-demo" onclick="switchTab('demo')" class="px-3.5 py-2 rounded-md text-xs font-semibold bg-indigo-600 text-white cursor-pointer">
+          1. 60s Hackathon Demo (Before vs. After)
+        </button>
+        <button id="tab-btn-real" onclick="switchTab('real')" class="px-3.5 py-2 rounded-md text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 cursor-pointer">
+          2. Real-World Repo &amp; Public Corpus
+        </button>
+      </div>
+
+      <!-- TAB 1: Before vs After Demo -->
+      <div id="tab-demo" class="space-y-4">
+        <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold text-amber-400 uppercase tracking-wider">Live Alert: INC-2409 (2:07 AM)</div>
+            <p class="text-xs text-slate-300 mt-1">
+              <span class="font-mono text-rose-300">payments-api</span> p99 latency 6.8s, 12% errors at <span class="font-mono">refundWebhook.js:88</span> (never mentions <span class="font-mono">fraudCheck.js</span>).
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button onclick="runStateless()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer">
+              Run Stateless AI (Before)
+            </button>
+            <button onclick="runHindsight()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">
+              Run Hindsight + Band (After)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Before: Stateless AI -->
+          <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300">BEFORE — Stateless AI (No Memory)</span>
+              <span id="stateless-time" class="text-[11px] font-mono text-slate-500">—</span>
+            </div>
+            <div id="stateless-output" class="text-xs text-slate-400 space-y-2">
+              <p>Click <strong class="text-slate-200">Run Stateless AI (Before)</strong> to see what happens without Hindsight memory.</p>
+            </div>
+          </div>
+
+          <!-- After: Hindsight + Band War Room -->
+          <div class="rounded-xl border border-emerald-900/60 bg-slate-900/80 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-emerald-400">AFTER — Hindsight + Band War Room</span>
+              <span id="hindsight-time" class="text-[11px] font-mono text-slate-500">—</span>
+            </div>
+            <div id="hindsight-output" class="text-xs text-slate-400 space-y-2">
+              <p>Click <strong class="text-emerald-300">Run Hindsight + Band (After)</strong> to watch multi-agent triage recall INC-2291 and block the unsafe fix.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Band Room Transcript & Human Approval Gate -->
+        <div id="warroom-panel" class="hidden rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Band AI Room Transcript (<span class="font-mono text-indigo-400">#inc-payments-api</span>)</h2>
+              <p class="text-[11px] text-slate-400">Specialist @mention handoffs paused at human-in-the-loop approval gate</p>
+            </div>
+            <button id="approve-btn" onclick="approveIncident()" class="px-3.5 py-2 rounded-md text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer">
+              Approve Rollback &amp; Retain Post-Mortem
+            </button>
+          </div>
+          <div id="band-transcript" class="space-y-2"></div>
+          <div id="comms-preview" class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-800"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Real-World Repo & Public Corpus -->
+      <div id="tab-real" class="hidden space-y-4">
+        <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+          <h2 class="text-sm font-semibold text-white">Triage Real Git Commits Against Public Post-Mortems</h2>
+          <p class="text-xs text-slate-400">
+            Pulls genuine commit diffs from a local git repository or any public GitHub <span class="font-mono">owner/repo</span> and cross-references <span class="font-mono">dfds/postmortems</span> + <span class="font-mono">logpai/loghub</span> stored in Hindsight.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">GitHub owner/repo or local path</label>
+              <input id="real-repo-input" type="text" value="." placeholder="expressjs/express or ." class="w-full rounded-md bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Observed Symptom / Error Log</label>
+              <input id="real-symptom-input" type="text" value="API p99 latency spike and PostgreSQL connection timeout after recent deploy" class="w-full rounded-md bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+          <button onclick="runRealRepo()" class="px-4 py-2 rounded-md text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">
+            Analyze Real Repo Commits
+          </button>
+        </div>
+        <div id="real-repo-output" class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
+          Submit a repository and symptom above to inspect real commit diffs alongside recalled public post-mortems.
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Hindsight Memory Inspector -->
+    <aside class="xl:col-span-4 space-y-4">
+      <div class="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-white">Hindsight Memory Inspector</h2>
+          <button onclick="loadMemoryInspector()" class="text-xs text-indigo-400 hover:text-indigo-300 cursor-pointer">Refresh</button>
+        </div>
+
+        <select id="bank-select" onchange="loadMemoryInspector()" class="w-full rounded-md bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200">
+          <option value="svc-payments-api">svc-payments-api (Service Bank)</option>
+          <option value="k8s-public-postmortems">k8s-public-postmortems (Public Corpus)</option>
+        </select>
+
+        <!-- Memory Defense Redaction Proof -->
+        <div class="rounded-lg border border-emerald-900/60 bg-emerald-950/30 p-3 space-y-1.5">
+          <div class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wide">Memory Defense (Secret Redaction)</div>
+          <div id="inspector-redacted" class="text-xs text-slate-300">Click Refresh or Seed Demo to inspect redacted secrets.</div>
+        </div>
+
+        <!-- Mental Model -->
+        <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-1.5">
+          <div class="text-[11px] font-semibold text-indigo-400 uppercase tracking-wide">Standing Mental Model</div>
+          <div id="inspector-mental-models" class="text-xs text-slate-300">—</div>
+        </div>
+
+        <!-- Active Directives -->
+        <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-1.5">
+          <div class="text-[11px] font-semibold text-amber-400 uppercase tracking-wide">Active Directives</div>
+          <div id="inspector-directives" class="text-xs text-slate-300">—</div>
+        </div>
+
+        <!-- Recalled Observations & Facts -->
+        <div class="space-y-2">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">Observations &amp; Recalled Facts</div>
+          <div id="inspector-memories" class="space-y-2 max-h-80 overflow-y-auto pr-1 text-xs text-slate-300">—</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showStatus(msg, ok = true) {
+      const wrap = document.getElementById('status-banner');
+      const inner = document.getElementById('status-banner-inner');
+      wrap.classList.remove('hidden');
+      inner.className = ok
+        ? 'text-xs rounded-md px-3 py-2 border border-emerald-800 bg-emerald-950/60 text-emerald-200'
+        : 'text-xs rounded-md px-3 py-2 border border-rose-800 bg-rose-950/60 text-rose-200';
+      inner.textContent = msg;
+    }
+
+    function switchTab(tab) {
+      const demo = document.getElementById('tab-demo');
+      const real = document.getElementById('tab-real');
+      const btnDemo = document.getElementById('tab-btn-demo');
+      const btnReal = document.getElementById('tab-btn-real');
+
+      if (tab === 'demo') {
+        demo.classList.remove('hidden');
+        real.classList.add('hidden');
+        btnDemo.className = 'px-3.5 py-2 rounded-md text-xs font-semibold bg-indigo-600 text-white cursor-pointer';
+        btnReal.className = 'px-3.5 py-2 rounded-md text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 cursor-pointer';
+      } else {
+        real.classList.remove('hidden');
+        demo.classList.add('hidden');
+        btnReal.className = 'px-3.5 py-2 rounded-md text-xs font-semibold bg-indigo-600 text-white cursor-pointer';
+        btnDemo.className = 'px-3.5 py-2 rounded-md text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 cursor-pointer';
+      }
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        document.getElementById('badge-hindsight').textContent = `Hindsight: ${data.hindsight_base_url}`;
+        document.getElementById('badge-groq').textContent = data.groq_configured ? `Groq: ${data.groq_model}` : 'Groq: fallback mode';
+        document.getElementById('badge-band').textContent = data.band_live_enabled ? 'Band: LIVE' : 'Band: Room Simulator';
+      } catch (e) {
+        showStatus('Health check failed: ' + e.message, false);
+      }
+    }
+
+    async function seedMemory(mode) {
+      showStatus(`Seeding Hindsight (${mode})...`);
+      try {
+        const res = await fetch(`/api/seed?mode=${encodeURIComponent(mode)}`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Seed failed');
+        showStatus(`Seeded ${mode} into Hindsight successfully.`, true);
+        if (mode === 'public') {
+          document.getElementById('bank-select').value = 'k8s-public-postmortems';
+        } else {
+          document.getElementById('bank-select').value = 'svc-payments-api';
+        }
+        await loadMemoryInspector();
+      } catch (e) {
+        showStatus(e.message, false);
+      }
+    }
+
+    async function runStateless() {
+      document.getElementById('stateless-output').innerHTML = '<p class="text-slate-400">Running stateless triage...</p>';
+      try {
+        const res = await fetch('/api/triage/stateless', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Stateless triage failed');
+        document.getElementById('stateless-time').textContent = `${data.elapsed_ms} ms`;
+        document.getElementById('stateless-output').innerHTML = `
+          <div class="rounded-md bg-rose-950/40 border border-rose-900/60 p-2.5 text-rose-200">
+            <div class="font-semibold">Generic Action (Risks Total Outage!):</div>
+            <div class="mt-1">${escapeHtml(data.investigator_report.recommended_action)}</div>
+          </div>
+          <div><span class="font-semibold text-slate-200">Hypothesis:</span> ${escapeHtml(data.investigator_report.root_cause_hypothesis)}</div>
+          <div><span class="font-semibold text-slate-200">Memory Citations:</span> 0 (no INC-2291 recall)</div>
+        `;
+      } catch (e) {
+        showStatus(e.message, false);
+      }
+    }
+
+    function renderTranscript(messages) {
+      const container = document.getElementById('band-transcript');
+      container.innerHTML = messages.map(m => `
+        <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-xs">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+            <span class="font-mono font-semibold text-indigo-400">${escapeHtml(m.sender)}</span>
+            <span>${escapeHtml((m.mentions || []).join(' '))}</span>
+          </div>
+          <div class="text-slate-200 leading-relaxed">${escapeHtml(m.content)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function runHindsight() {
+      document.getElementById('hindsight-output').innerHTML = '<p class="text-emerald-300">Running Hindsight + Band War Room...</p>';
+      try {
+        const res = await fetch('/api/triage/hindsight', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Hindsight triage failed');
+
+        document.getElementById('hindsight-time').textContent = `${data.elapsed_ms} ms`;
+        const blockedHtml = (data.blocked_actions || []).map(b => `
+          <div class="rounded-md bg-rose-950/70 border border-rose-700 p-2.5 text-rose-100 font-medium">
+            BLOCKED FAILED FIX: ${escapeHtml(b)}
+          </div>
+        `).join('');
+
+        document.getElementById('hindsight-output').innerHTML = `
+          ${blockedHtml}
+          <div><span class="font-semibold text-emerald-300">Root Cause:</span> ${escapeHtml(data.deploy_report.summary)}</div>
+          <div><span class="font-semibold text-emerald-300">Recommended Fix:</span> ${escapeHtml(data.deploy_report.recommended_action)}</div>
+          <div class="text-slate-400">Evidence citations: ${(data.investigator_report.evidence || []).length} recalled memories</div>
+        `;
+
+        document.getElementById('warroom-panel').classList.remove('hidden');
+        document.getElementById('approve-btn').disabled = false;
+        document.getElementById('approve-btn').textContent = 'Approve Rollback & Retain Post-Mortem';
+        renderTranscript(data.room_transcript || []);
+
+        const statusPreview = (data.comms_report.extra || {}).status_page_update || '';
+        const pmPreview = (data.comms_report.extra || {}).postmortem_markdown || '';
+        document.getElementById('comms-preview').innerHTML = `
+          <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-1">
+            <div class="text-[11px] font-semibold text-sky-400 uppercase">Status Page Draft</div>
+            <p class="text-xs text-slate-200">${escapeHtml(statusPreview)}</p>
+          </div>
+          <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-1">
+            <div class="text-[11px] font-semibold text-purple-400 uppercase">Auto Post-Mortem Draft</div>
+            <pre class="text-[11px] text-slate-300 whitespace-pre-wrap font-mono">${escapeHtml(pmPreview)}</pre>
+          </div>
+        `;
+        await loadMemoryInspector();
+      } catch (e) {
+        showStatus(e.message, false);
+      }
+    }
+
+    async function approveIncident() {
+      const btn = document.getElementById('approve-btn');
+      btn.disabled = true;
+      btn.textContent = 'Retaining to Hindsight...';
+      try {
+        const res = await fetch('/api/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ incident_id: 'INC-2409', approved_by: 'priya.sre' })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Approval failed');
+
+        renderTranscript(data.room_transcript || []);
+        btn.textContent = 'Approved & Retained in Hindsight';
+        showStatus('INC-2409 resolved, rollback approved, and post-mortem retained into Hindsight.', true);
+        await loadMemoryInspector();
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = 'Approve Rollback & Retain Post-Mortem';
+        showStatus(e.message, false);
+      }
+    }
+
+    async function runRealRepo() {
+      const repo = document.getElementById('real-repo-input').value.trim();
+      const symptom = document.getElementById('real-symptom-input').value.trim();
+      const out = document.getElementById('real-repo-output');
+      out.innerHTML = 'Fetching real commits and recalling public post-mortems...';
+      try {
+        const res = await fetch('/api/triage/real-repo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repo, symptom })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Real-repo triage failed');
+        out.innerHTML = `
+          <div class="space-y-3">
+            <div class="text-emerald-300 font-semibold">Real-Repo Triage (${escapeHtml(data.incident_id)}) — ${escapeHtml(data.status)}</div>
+            <div><span class="font-semibold text-slate-200">Investigator:</span> ${escapeHtml(data.investigator_report.summary)}</div>
+            <div><span class="font-semibold text-slate-200">Deploy Historian:</span> ${escapeHtml(data.deploy_report.summary)}</div>
+            <div class="space-y-1.5">
+              ${(data.room_transcript || []).map(m => `<div class="p-2 rounded bg-slate-950 border border-slate-800"><span class="font-mono text-indigo-400">${escapeHtml(m.sender)}:</span> ${escapeHtml(m.content)}</div>`).join('')}
+            </div>
+          </div>
+        `;
+      } catch (e) {
+        out.innerHTML = `<span class="text-rose-400">${escapeHtml(e.message)}</span>`;
+      }
+    }
+
+    async function loadMemoryInspector() {
+      const bankId = document.getElementById('bank-select').value;
+      try {
+        const res = await fetch(`/api/memory/${encodeURIComponent(bankId)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to read memory');
+
+        const redacted = data.redacted_proofs || [];
+        document.getElementById('inspector-redacted').innerHTML = redacted.length
+          ? redacted.map(r => `<div class="p-2 rounded bg-slate-950 border border-emerald-800 font-mono text-[11px] text-emerald-300">${escapeHtml(r)}</div>`).join('')
+          : '<span class="text-slate-400">No redacted tokens surfaced yet (seed PayFlow demo to verify).</span>';
+
+        const models = data.mental_models || [];
+        document.getElementById('inspector-mental-models').innerHTML = models.length
+          ? models.map(m => `<div><span class="font-semibold text-white">${escapeHtml(m.name)}:</span> ${escapeHtml(m.content)}</div>`).join('')
+          : '<span class="text-slate-500">None yet.</span>';
+
+        const dirs = data.directives || [];
+        document.getElementById('inspector-directives').innerHTML = dirs.length
+          ? dirs.map(d => `<div><span class="font-mono text-amber-300">${escapeHtml(d.name)}:</span> ${escapeHtml(d.content)}</div>`).join('')
+          : '<span class="text-slate-500">None yet.</span>';
+
+        const mems = data.memories || [];
+        document.getElementById('inspector-memories').innerHTML = mems.length
+          ? mems.map(m => `
+              <div class="rounded-md border border-slate-800 bg-slate-950/70 p-2 space-y-1">
+                <div class="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                  <span>${escapeHtml(m.type)} • ${escapeHtml(m.context || 'fact')}</span>
+                  <span>${escapeHtml(m.occurred_start || '')}</span>
+                </div>
+                <div class="text-slate-200 leading-snug">${escapeHtml(m.text)}</div>
+              </div>
+            `).join('')
+          : '<span class="text-slate-500">No memories found in this bank yet.</span>';
+      } catch (e) {
+        document.getElementById('inspector-memories').innerHTML = `<span class="text-slate-500">Memory server offline or bank empty (${escapeHtml(e.message)}).</span>`;
+      }
+    }
+
+    loadHealth();
+    loadMemoryInspector();
+  </script>
 </body>
 </html>
